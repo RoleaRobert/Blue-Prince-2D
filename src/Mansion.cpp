@@ -5,6 +5,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <utility>
+#include "GameException.h"
 #include "Mansion.h"
 
 void Mansion::memoryAllocation() {
@@ -32,7 +33,7 @@ void Mansion::memoryDeallocation() {
 void Mansion::initializeDeck(const std::string& configPath) {
     std::ifstream file(configPath);
     if (!file.is_open()) {
-        throw std::runtime_error("Could not open" + configPath);
+        throw ConfigException("Could not open" + configPath);
     }
 
     roomDeck.clear();
@@ -107,7 +108,7 @@ void Mansion::initializeDeck(const std::string& configPath) {
     }
 
     if (!hasSize || !hasPlayer || !hasStart || !hasFinish || roomDeck.empty()) {
-        throw std::runtime_error("File" + configPath +  "incomplete");
+        throw ConfigException("File" + configPath +  "incomplete");
     }
 }
 
@@ -219,29 +220,33 @@ bool Mansion::executeDraft(int targetLine, int targetColumn, Direction moveDir) 
             const std::size_t index = static_cast<std::size_t>(choice - '1');
             Room selectedRoom = options[index];
 
-            if (!canPlace(selectedRoom, targetLine, targetColumn, moveDir)) {
-                std::cout << "Doors do not align or face outwards! Use 'r' to rotate. " << std::endl;
-                continue;
-            }
-            if (!player.getResource().useDiamonds(selectedRoom.getDiamondPrice())) {
-                std::cout << "Not enough diamonds for this room! " << std::endl;
-                continue;
-            }
+            try{
+                if (!canPlace(selectedRoom, targetLine, targetColumn, moveDir)) {
+                    throw InvalidMoveException ("Doors do not align or face outwards! Use 'r' to rotate. ");
+                    continue;
+                }
+                if (!player.getResource().useDiamonds(selectedRoom.getDiamondPrice())) {
+                    throw InvalidMoveException("Not enough diamonds for this room! ");
+                    continue;
+                }
 
-            grid[targetLine][targetColumn] = selectedRoom;
-            placed[targetLine][targetColumn] = true;
-            return true;
+                grid[targetLine][targetColumn] = selectedRoom;
+                placed[targetLine][targetColumn] = true;
+                return true;
+            }
+            catch (const GameException& e) {
+                std::cout << e.what() << std::endl;
+            }
         }
     }
 }
 
-bool Mansion::move(Direction dir) {
+void Mansion::move(Direction dir) {
     int currentLine = player.getLine();
     int currentColumn = player.getColumn();
 
     if (!grid[currentLine][currentColumn].hasDoor(dir)) {
-        std::cout << "Door is facing a wall! " << std::endl;
-        return false;
+        throw InvalidMoveException("Door is facing a wall! ");
     }
     const int dirLine[] = { -1, 0, 1, 0 };
     const int dirColumn[] = { 0, 1, 0, -1 };
@@ -249,26 +254,23 @@ bool Mansion::move(Direction dir) {
     const int newColumn = currentColumn + dirColumn[static_cast<std::size_t>(dir)];
 
     if (!isInBounds(newLine, newColumn)) {
-        std::cout << "You cannot exit the mansion! " << std::endl;
-        return false;
+        throw InvalidMoveException("You cannot exit the mansion! ");
     }
     if (!placed[newLine][newColumn]) {
         if (!executeDraft(newLine, newColumn, dir)) {
-            return false;
+            return;
         }
         player.getResource().gainGold(1);
     } else if (!grid[newLine][newColumn].hasDoor(oppDirection(dir))) {
-            std::cout << "The adjacent room has a wall on this side! " << std::endl;
-            return false;
+            throw InvalidMoveException("The adjacent room has a wall on this side! ");
         }
     if (!player.getResource().useSteps(1)) {
-        return false;
+        throw NotEnoufhResourcesException("No steps remaining! ");
     }
 
     player.setPosition(newLine, newColumn);
     grid[newLine][newColumn].applyBonus(player.getResource());
     std::cout << "Entered: " <<  grid[newLine][newColumn] << std::endl;
-    return true;
 }
 
 void Mansion::run() {
@@ -307,12 +309,17 @@ void Mansion::run() {
             std::cout << " The mansion has been reset for a new day!" << std::endl;
             continue;
         }
-        switch (command) {
-            case 'w' : move(Direction::North); break;
-            case 'd' : move(Direction::East); break;
-            case 's' : move(Direction::South); break;
-            case 'a' : move(Direction::West); break;
-            default: std::cout << "Unknown command!" << std::endl; break;
+        try {
+            switch (command) {
+                case 'w' : move(Direction::North); break;
+                case 'd' : move(Direction::East); break;
+                case 's' : move(Direction::South); break;
+                case 'a' : move(Direction::West); break;
+                default: std::cout << "Unknown command!" << std::endl; break;
+            }
+        }
+        catch (GameException& e) {
+            std::cout << e.what() << std::endl;
         }
     }
 }

@@ -69,7 +69,9 @@ add_library(${MAIN_LIBRARY_NAME} STATIC
         include/Resources.h
         include/Room.h
         include/Character.h
-        include/Mansion.h)
+        include/Mansion.h
+        include/GameException.h
+        src/GameException.cpp)
 
 # NOTE: update EXECUTABLE_NAME in .github/workflows/cmake.yml when changing name here
 add_executable(${MAIN_EXECUTABLE_NAME}

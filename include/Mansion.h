@@ -29,7 +29,7 @@ private:
     bool canPlace(const Room& room, int line, int column, Direction moveDir) const;
     std::vector<Room>drawOptions(int count = 3);
     bool executeDraft(int targetLine, int targetColumn, Direction moveDir);
-    bool move(Direction direction);
+    void move(Direction direction);
 
 public:
     explicit Mansion(const std::string& configPath = "assets/rooms.txt");
